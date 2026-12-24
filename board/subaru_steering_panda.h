@@ -6,21 +6,13 @@
 // camera's steering and dash frames from the car, so the comma's own, sent on the tap, are the only ones there. It
 // copies the camera's dash frames to the comma, since those no longer pass, and reports whether it is blocking.
 
-#define STEERING_PANDA_COPY           0x1FFF1000U   // | the camera frame's address, with this ID's checksum
-#define STEERING_PANDA_STATUS         STEERING_PANDA_COPY
-#define STEERING_PANDA_HEARTBEAT      0x1FFF2000U
+// the IDs, the mode and the checksum are opendbc's (safety/modes/subaru.h)
 #define STEERING_PANDA_VERSION        1U
-#define STEERING_PANDA_SAFETY_PARAM   8192U         // opendbc's SUBARU_PARAM_STEERING_BLOCK
 #define STEERING_PANDA_HB_TIMEOUT_US  250000U
 #define STEERING_PANDA_ARM_HEARTBEATS 3U
 #ifndef STEERING_PANDA_FW_BUILD
 #define STEERING_PANDA_FW_BUILD       1U
 #endif
-
-#define STEERING_PANDA_BUS_CAR 0U
-#define STEERING_PANDA_BUS_CAM 2U
-#define STEERING_PANDA_ES_DASHSTATUS   0x321U
-#define STEERING_PANDA_ES_INFOTAINMENT 0x323U
 
 static uint32_t steering_panda_hb_us = 0U;
 static uint8_t steering_panda_hb_consec = 0U;
@@ -28,34 +20,26 @@ static uint8_t steering_panda_hb_cnt = 0U;
 static bool steering_panda_hb_seen = false;
 static uint8_t steering_panda_status_cnt = 0U;
 
-static uint8_t steering_panda_checksum(uint32_t addr, const uint8_t *data, uint8_t len) {
-  uint8_t sum = (uint8_t)addr + (uint8_t)(addr >> 8U) + (uint8_t)(addr >> 16U) + (uint8_t)(addr >> 24U);
-  for (uint8_t i = 1U; i < len; i++) {
-    sum += data[i];
-  }
-  return sum;
-}
-
 static void steering_panda_send(CANPacket_t *msg) {
-  msg->bus = STEERING_PANDA_BUS_CAR;
+  msg->bus = SUBARU_MAIN_BUS;
   msg->extended = 1U;
   msg->returned = 0U;
   msg->rejected = 0U;
-  msg->data[0] = steering_panda_checksum(msg->addr, msg->data, dlc_to_len[msg->data_len_code]);
+  msg->data[0] = (uint8_t)subaru_compute_checksum(msg);
   can_set_checksum(msg);
-  can_send(msg, STEERING_PANDA_BUS_CAR, true);
+  can_send(msg, SUBARU_MAIN_BUS, true);
 }
 
 static bool steering_panda_blocking(void) {
-  return (safety_setup.current_safety_mode == SAFETY_SUBARU) && (safety_setup.current_safety_param == STEERING_PANDA_SAFETY_PARAM);
+  return (safety_setup.current_safety_mode == SAFETY_SUBARU) && (safety_setup.current_safety_param == SUBARU_PARAM_STEERING_BLOCK);
 }
 
 // every received frame, in the CAN interrupt after the safety hooks
 void steering_panda_rx(const CANPacket_t *msg) {
-  if ((msg->bus == STEERING_PANDA_BUS_CAR) && (msg->extended != 0U) && (msg->addr == STEERING_PANDA_HEARTBEAT)) {
+  if ((msg->bus == SUBARU_MAIN_BUS) && (msg->extended != 0U) && (msg->addr == MSG_SUBARU_STEERING_PANDA_HEARTBEAT)) {
     const uint8_t cnt = msg->data[1] & 0xFU;
     const bool intact = (dlc_to_len[msg->data_len_code] == 8U) && (msg->data[2] == STEERING_PANDA_VERSION) &&
-                        (msg->data[0] == steering_panda_checksum(msg->addr, msg->data, 8U));
+                        (msg->data[0] == (uint8_t)subaru_compute_checksum(msg));
     const bool in_order = !steering_panda_hb_seen || (cnt == ((steering_panda_hb_cnt + 1U) & 0xFU));
     if (intact && in_order) {
       steering_panda_hb_us = microsecond_timer_get();
@@ -69,10 +53,10 @@ void steering_panda_rx(const CANPacket_t *msg) {
       steering_panda_hb_seen = true;
       steering_panda_hb_cnt = cnt;
     }
-  } else if ((msg->bus == STEERING_PANDA_BUS_CAM) && (msg->extended == 0U) &&
-             (msg->addr >= STEERING_PANDA_ES_DASHSTATUS) && (msg->addr <= STEERING_PANDA_ES_INFOTAINMENT)) {
+  } else if ((msg->bus == SUBARU_CAM_BUS) && (msg->extended == 0U) &&
+             (msg->addr >= MSG_SUBARU_ES_DashStatus) && (msg->addr <= MSG_SUBARU_ES_Infotainment)) {
     CANPacket_t copy = *msg;
-    copy.addr = STEERING_PANDA_COPY | msg->addr;
+    copy.addr = SUBARU_STEERING_PANDA_COPY | msg->addr;
     steering_panda_send(&copy);
   } else {
     // nothing of this panda's
@@ -94,7 +78,7 @@ void steering_panda_tick(void) {
     }
     const bool block = heard && (steering_panda_hb_consec >= STEERING_PANDA_ARM_HEARTBEATS);
     if (block && !steering_panda_blocking()) {
-      set_safety_mode(SAFETY_SUBARU, STEERING_PANDA_SAFETY_PARAM);
+      set_safety_mode(SAFETY_SUBARU, SUBARU_PARAM_STEERING_BLOCK);
     } else if (!block && (safety_setup.current_safety_mode != SAFETY_NOOUTPUT)) {
       set_safety_mode(SAFETY_NOOUTPUT, 0U);
     } else {
@@ -102,7 +86,7 @@ void steering_panda_tick(void) {
     }
 
     CANPacket_t status = {0};
-    status.addr = STEERING_PANDA_STATUS;
+    status.addr = MSG_SUBARU_STEERING_PANDA_STATUS;
     status.data_len_code = 8U;
     status.data[1] = (steering_panda_status_cnt & 0xFU) | (steering_panda_blocking() ? 0x10U : 0U);
     status.data[2] = (uint8_t)(STEERING_PANDA_FW_BUILD & 0xFFU);

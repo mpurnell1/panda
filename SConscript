@@ -167,5 +167,8 @@ build_project("panda_h7", base_project_h7, "./board/main.c", [])
 # body fw
 build_project("body_h7", base_project_h7, "./board/body/main.c", ["-DPANDA_BODY"])
 
+# a red panda across a gen2 Subaru's steering bus, the comma its host over CAN
+build_project("subaru_steering_h7", base_project_h7, "./board/main.c", ["-DSUBARU_STEERING_PANDA"])
+
 # test files
 SConscript('tests/libpanda/SConscript')

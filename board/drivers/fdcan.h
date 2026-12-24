@@ -222,6 +222,10 @@ static void can_rx(uint8_t can_number) {
     body_can_rx(&to_push);
     #endif
 
+    #ifdef SUBARU_STEERING_PANDA
+    steering_panda_rx(&to_push);
+    #endif
+
     ignition_can_hook(&to_push);
 
     led_set(LED_BLUE, true);

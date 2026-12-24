@@ -16,6 +16,9 @@
 
 #include "board/drivers/can_common.h"
 
+#ifdef SUBARU_STEERING_PANDA
+void steering_panda_rx(const CANPacket_t *msg);
+#endif
 #include "board/drivers/fdcan.h"
 
 #include "board/sys/power_saving.h"
@@ -93,6 +96,10 @@ bool is_car_safety_mode(uint16_t mode) {
          (mode != SAFETY_ALLOUTPUT) &&
          (mode != SAFETY_ELM327);
 }
+
+#ifdef SUBARU_STEERING_PANDA
+#include "board/subaru_steering_panda.h"
+#endif
 
 // ***************************** main code *****************************
 
@@ -262,6 +269,10 @@ static void tick_handler(void) {
     }
 
     self_test_tick();
+
+    #ifdef SUBARU_STEERING_PANDA
+    steering_panda_tick();
+    #endif
 
     loop_counter++;
     loop_counter %= 8U;

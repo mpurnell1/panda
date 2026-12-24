@@ -105,10 +105,8 @@ void steering_panda_tick(void) {
     status.addr = STEERING_PANDA_STATUS;
     status.data_len_code = 8U;
     status.data[1] = (steering_panda_status_cnt & 0xFU) | (steering_panda_blocking() ? 0x10U : 0U);
-    status.data[2] = STEERING_PANDA_VERSION;
-    status.data[3] = (faults != 0U) ? 1U : 0U;
-    status.data[4] = (uint8_t)(STEERING_PANDA_FW_BUILD & 0xFFU);
-    status.data[5] = (uint8_t)(STEERING_PANDA_FW_BUILD >> 8U);
+    status.data[2] = (uint8_t)(STEERING_PANDA_FW_BUILD & 0xFFU);
+    status.data[3] = (uint8_t)(STEERING_PANDA_FW_BUILD >> 8U);
     steering_panda_send(&status);
     steering_panda_status_cnt = (steering_panda_status_cnt + 1U) & 0xFU;
   }

@@ -1,10 +1,7 @@
 #pragma once
 
-// A red panda across a gen2 Subaru's steering bus, on a stock harness nearest the camera. It has no host on USB: the
-// comma sits on a pin-swapped harness further along, hears this bus on its tap, and is the host over CAN. While the
-// comma's heartbeat arrives this panda is in opendbc's Subaru steering-block mode, which sends nothing and keeps the
-// camera's steering and dash frames from the car, so the comma's own, sent on the tap, are the only ones there. It
-// copies the camera's dash frames to the comma, since those no longer pass, and reports whether it is blocking.
+// A red panda across a gen2 Subaru's steering bus, with the comma its host over CAN. While the comma's heartbeat arrives
+// it is in opendbc's Subaru steering-block mode, copies the camera's dash frames to the comma and reports it is blocking.
 
 // the IDs, the mode and the checksum are opendbc's (safety/modes/subaru.h)
 #define STEERING_PANDA_VERSION        1U

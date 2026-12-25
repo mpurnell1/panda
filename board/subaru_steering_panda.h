@@ -93,6 +93,9 @@ void steering_panda_tick(void) {
     status.data[3] = (uint8_t)(STEERING_PANDA_FW_BUILD >> 8U);
     steering_panda_send(&status);
     steering_panda_status_cnt = (steering_panda_status_cnt + 1U) & 0xFU;
+  } else {
+    // a comma on USB turns the timeout off when it opens the panda (the python library's default)
+    heartbeat_disabled = false;
   }
   led_set(LED_GREEN, steering_panda_blocking());
 }

@@ -37,7 +37,9 @@ void steering_panda_rx(const CANPacket_t *msg) {
     const uint8_t cnt = msg->data[1] & 0xFU;
     const bool intact = (dlc_to_len[msg->data_len_code] == 8U) && (msg->data[2] == STEERING_PANDA_VERSION) &&
                         (msg->data[0] == (uint8_t)subaru_compute_checksum(msg));
-    const bool in_order = !steering_panda_hb_seen || (cnt == ((steering_panda_hb_cnt + 1U) & 0xFU));
+    // a mode change restarts CAN and can lose the heartbeat after it, so blocking takes a skipped count, not a repeated one
+    const bool in_order = !steering_panda_hb_seen || (cnt == ((steering_panda_hb_cnt + 1U) & 0xFU)) ||
+                          (steering_panda_blocking() && (cnt != steering_panda_hb_cnt));
     if (intact && in_order) {
       steering_panda_hb_us = microsecond_timer_get();
       if (steering_panda_hb_consec < STEERING_PANDA_ARM_HEARTBEATS) {
